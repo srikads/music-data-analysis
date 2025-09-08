@@ -7,7 +7,7 @@ A comprehensive Python ETL pipeline for ingesting and analyzing ListenBrainz mus
 This project processes ListenBrainz music listening data exported from Spotify, loads it into a DuckDB database, and performs various analytical queries to understand user behavior and listening patterns.
 
 **Key Features:**
-- Idempotent ETL pipeline with duplicate handling
+- ETL pipeline with duplicate handling
 - Optimized DuckDB database schema with indexes
 - Comprehensive data analysis with SQL queries
 - Cross-platform Python implementation
@@ -15,13 +15,8 @@ This project processes ListenBrainz music listening data exported from Spotify, 
 
 ## 🚀 Quick Start
 
-### TL;DR for macOS Users
-
 ```bash
-# Install prerequisites
-brew install python
-
-# Set up project
+# Set up project (see INSTALLATION.md for detailed setup)
 git clone [repository-url] && cd music-data-analysis
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
@@ -30,103 +25,8 @@ pip install -r requirements.txt
 mkdir -p data && cp /path/to/your/dataset.txt data/
 
 # Run analysis
-python3 scripts/run_script.py && python3 scripts/analysis.py
+python3 scripts/run_script.py && python3 scripts/data_analysis.py
 ```
-
-### Prerequisites
-
-- **Python 3.8+** (recommended: Python 3.9 or higher)
-- **pip** package manager
-- **Homebrew** (for macOS users)
-
-### Installation
-
-#### On macOS
-
-1. **Install Python 3.8+** (if not already installed):
-   ```bash
-   # Check if Python is already installed
-   python3 --version
-   
-   # Using Homebrew (recommended)
-   brew install python
-   
-   # Or download from python.org
-   # https://www.python.org/downloads/macos/
-   ```
-
-2. **Install Homebrew** (if not already installed):
-   ```bash
-   # Install Homebrew package manager
-   /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
-   ```
-
-3. **Clone/Download the project** and navigate to directory:
-   ```bash
-   # Clone the repository (if using git)
-   git clone [repository-url]
-   cd music-data-analysis
-   
-   # Or if downloaded as ZIP, extract and navigate
-   cd path/to/music-data-analysis
-   ```
-
-4. **Create and activate virtual environment** (strongly recommended):
-   ```bash
-   # Create virtual environment
-   python3 -m venv .venv
-   
-   # Activate virtual environment
-   source .venv/bin/activate
-   
-   # Verify activation (should show (.venv) in terminal prompt)
-   which python
-   ```
-
-5. **Install dependencies**:
-   ```bash
-   # Upgrade pip to latest version
-   pip install --upgrade pip
-   
-   # Install project dependencies
-   pip install -r requirements.txt
-   
-   # Verify installation
-   pip list
-   ```
-
-6. **Download and place the dataset**:
-   ```bash
-   # Create data directory if it doesn't exist
-   mkdir -p data
-   
-   # Place your dataset.txt file in the data directory
-   # The file should be named exactly: data/dataset.txt
-   ls -la data/dataset.txt  # Verify file exists
-   ```
-
-#### On Windows
-
-1. **Install Python** from [python.org](https://www.python.org/downloads/)
-2. **Open Command Prompt or PowerShell** and navigate to project directory
-3. **Create and activate virtual environment**:
-   ```cmd
-   python -m venv venv
-   venv\Scripts\activate
-   ```
-4. **Install dependencies**:
-   ```cmd
-   pip install -r requirements.txt
-   ```
-
-#### On Linux (Ubuntu/Debian)
-
-1. **Install Python and pip**:
-   ```bash
-   sudo apt update
-   sudo apt install python3 python3-pip python3-venv
-   ```
-2. **Follow the same steps as macOS** above
 
 ## 📁 Project Structure
 
@@ -137,13 +37,18 @@ music-data-analysis/
 │   └── etl.py               # ETL pipeline implementation
 ├── scripts/
 │   ├── run_script.py        # Main ETL execution script
-│   ├── analysis.py          # Task #2 SQL analysis queries
+│   ├── data_analysis.py     # Task #2 SQL analysis queries
 │   ├── validate_dataset.py  # Dataset validation utility
 │   └── validate_db.py       # Database validation utility
 ├── data/
 │   └── dataset.txt          # ListenBrainz dataset (place here)
+├── dataset/
+│   └── data_readme.md       # Dataset documentation
 ├── output/                  # Generated database files
 ├── requirements.txt         # Python dependencies
+├── INSTALLATION.md          # Detailed installation guide
+├── DATASET_CHARACTERISTICS.md # Dataset analysis and statistics
+├── ASSUMPTIONS.md           # Project assumptions and limitations
 ├── .gitignore              # Git ignore rules
 └── README.md               # This file
 ```
@@ -152,49 +57,76 @@ music-data-analysis/
 
 1. **Download the dataset** from the provided Google Drive link
 2. **Place the dataset file** in the `data/` directory as `dataset.txt`
-3. **Verify dataset** (optional):
+3. **Verify dataset**:
    ```bash
    python scripts/validate_dataset.py
    ```
 
 ## 🔧 Usage
 
-### Quick Start for macOS
-
-```bash
-# Ensure virtual environment is activated
-source .venv/bin/activate
-
-# Verify dataset is in place
-ls -la data/dataset.txt
-
-# Run complete analysis pipeline
-python3 scripts/run_script.py    # Step 1: ETL Pipeline
-python3 scripts/analysis.py      # Step 2: Run Analysis
-
-# Optional validation
-python3 scripts/validate_dataset.py
-python3 scripts/validate_db.py
-```
-
 ### Step 1: Run ETL Pipeline (Task #1)
 
 Execute the data ingestion pipeline:
 
 ```bash
-# Run the complete ETL process (macOS/Linux)
 python3 scripts/run_script.py
-
-# Alternative for some systems
-python scripts/run_script.py
 ```
 
-This will:
-- Read the JSON dataset file
-- Create an optimized DuckDB database
-- Load data with duplicate detection
-- Create indexes for query performance
-- Generate database in `output/listenbrainz_data.db`
+**Code Implementation** (`scripts/run_script.py:48-56`):
+```python
+try:
+    start_time = time.time()
+    processed, skipped = load_data_to_database(dataset_path, db_path)
+    duration = time.time() - start_time
+    
+    print(f"SUCCESS: Completed in {duration:.2f}s")
+    print(f"Processed: {processed:,} records")
+    if skipped > 0:
+        print(f"Skipped: {skipped:,} duplicates")
+```
+
+**Core ETL Transformation** (`src/etl.py:30-63`):
+```python
+def transform_record(record: dict) -> dict:
+    """Transform raw JSON record to database format."""
+    user_name = record.get('user_name', '')
+    listened_at = record.get('listened_at', 0)
+    recording_msid = record.get('recording_msid', '')
+    
+    # Extract track metadata
+    track_metadata = record.get('track_metadata', {})
+    artist_name = track_metadata.get('artist_name', '')
+    track_name = track_metadata.get('track_name', '')
+    release_name = track_metadata.get('release_name', '')
+    
+    # Extract additional info
+    additional_info = track_metadata.get('additional_info', {})
+    artist_msid = additional_info.get('artist_msid', '')
+    release_msid = additional_info.get('release_msid', '')
+    spotify_id = additional_info.get('spotify_id', '')
+    isrc = additional_info.get('isrc', '')
+    
+    return {
+        'user_name': user_name,
+        'artist_name': artist_name,
+        'track_name': track_name,
+        'release_name': release_name,
+        'listened_at': listened_at,
+        'listened_at_date': parse_timestamp(listened_at),
+        'recording_msid': recording_msid,
+        'artist_msid': artist_msid,
+        'release_msid': release_msid,
+        'spotify_id': spotify_id,
+        'isrc': isrc
+    }
+```
+
+This ETL process:
+- Reads JSON dataset line by line with batch processing
+- Transforms records using the above `transform_record()` function
+- Creates DuckDB database with optimized schema and indexes
+- Handles duplicates and errors gracefully
+- Provides detailed progress tracking and statistics
 
 **Expected Output:**
 ```
@@ -204,34 +136,96 @@ Processed: 325,908 records
 Skipped: 7,126 duplicates
 ```
 
-**Database Summary:**
-```
-Database Stats:
-Total records: 325,908
-Unique users: 202
-Users on March 1st, 2019: 76
-```
-
-### Step 2: Validate Database (Optional)
-
-Verify the database was created successfully:
-
-```bash
-python scripts/validate_db.py
-```
-
-### Step 3: Run Analysis Queries (Task #2)
+### Step 2: Run Analysis Queries (Task #2)
 
 Execute all analytical queries:
 
 ```bash
-python scripts/analysis.py
+python scripts/data_analysis.py
 ```
 
-This will run:
-- **Task 2a**: Basic questions (top users, March 1st analysis, first songs)
-- **Task 2b**: Top 3 listening days per user
-- **Task 2c**: Daily active users with 7-day rolling window
+#### Task 2a: Basic Questions
+
+**Code Implementation** (`scripts/data_analysis.py:77-120`):
+
+1. **Top 10 Users Query:**
+```python
+top_users = conn.execute("""
+    SELECT user_name, COUNT(*) as songs_listened
+    FROM listens
+    GROUP BY user_name
+    ORDER BY songs_listened DESC
+    LIMIT 10
+""").fetchdf()
+```
+
+2. **March 1st Users Query:**
+```python
+march_1st_count = conn.execute("""
+    SELECT COUNT(DISTINCT user_name) as users_count
+    FROM listens
+    WHERE listened_at_date = '2019-03-01'
+""").fetchone()[0]
+```
+
+3. **First Song per User Query:**
+```python
+first_songs = conn.execute("""
+    WITH first_listens AS (
+        SELECT
+            user_name, artist_name, track_name, listened_at_date,
+            ROW_NUMBER() OVER (PARTITION BY user_name ORDER BY listened_at) as rn
+        FROM listens
+    )
+    SELECT user_name, track_name, artist_name, listened_at_date
+    FROM first_listens WHERE rn = 1
+    ORDER BY user_name
+""").fetchdf()
+```
+
+#### Task 2b: Top 3 Days per User
+
+**Code Implementation** (`scripts/data_analysis.py:127-152`):
+```python
+top_days = conn.execute("""
+    WITH daily_listens AS (
+        SELECT user_name, listened_at_date, COUNT(*) as number_of_listens
+        FROM listens GROUP BY user_name, listened_at_date
+    ),
+    ranked_days AS (
+        SELECT user_name, number_of_listens, listened_at_date as date,
+               ROW_NUMBER() OVER (PARTITION BY user_name ORDER BY number_of_listens DESC) as rn
+        FROM daily_listens
+    )
+    SELECT user_name, number_of_listens, date
+    FROM ranked_days WHERE rn <= 3
+    ORDER BY user_name, number_of_listens DESC
+""").fetchdf()
+```
+
+#### Task 2c: Daily Active Users (7-day Rolling Window)
+
+**Code Implementation** (`scripts/data_analysis.py:159-184`):
+```python
+active_users = conn.execute("""
+    WITH date_range AS (
+        SELECT DISTINCT listened_at_date as date FROM listens ORDER BY listened_at_date
+    ),
+    daily_active_users AS (
+        SELECT dr.date, COUNT(DISTINCT l.user_name) as number_active_users
+        FROM date_range dr
+        LEFT JOIN listens l ON l.listened_at_date BETWEEN 
+            (dr.date - INTERVAL 6 DAY) AND dr.date
+        GROUP BY dr.date
+    ),
+    total_users AS (
+        SELECT COUNT(DISTINCT user_name) as total_count FROM listens
+    )
+    SELECT date, number_active_users,
+           ROUND((number_active_users * 100.0 / total_count), 1) as percentage_active_users
+    FROM daily_active_users CROSS JOIN total_users ORDER BY date
+""").fetchdf()
+```
 
 ## 📈 Analysis Results
 
@@ -265,55 +259,6 @@ Users on March 1st: 76 out of 202 total users
             AllSparks                                     Fever                      Balthazar       2019-01-02
          AlwinHummels                          Geef me je angst                   Andre Hazes       2019-02-24
                 Arcor                           Exsultate Justi                  John Williams       2019-01-01
-```
-
-### Task 2b: User Behavior Deep Dive
-
-**Top 3 listening days per user (Sample):**
-```
-     user_name  number_of_listens        date
-6d6f7274686f6e                592  2019-01-13
-6d6f7274686f6e                424  2019-01-12
-6d6f7274686f6e                378  2019-01-14
-  Adsky_traktor                 38  2019-01-06
-  Adsky_traktor                 36  2019-01-05
-  Adsky_traktor                 34  2019-01-04
-      AllSparks                 49  2019-01-03
-      AllSparks                 47  2019-01-04
-      AllSparks                 42  2019-01-05
-```
-
-### Task 2c: Active Users Analysis
-
-**Daily active users with 7-day rolling window (Sample):**
-```
-Showing first 10 and last 10 days (Total: 119 days)
-
-First 10 days:
-        date  number_active_users  percentage_active_users
-  2019-01-01                   79                     39.1
-  2019-01-02                  112                     55.4
-  2019-01-03                  125                     61.9
-  2019-01-04                  133                     65.8
-  2019-01-05                  140                     69.3
-  2019-01-06                  144                     71.3
-  2019-01-07                  148                     73.3
-  2019-01-08                  150                     74.3
-  2019-01-09                  153                     75.7
-  2019-01-10                  155                     76.7
-
-Last 10 days:
-        date  number_active_users  percentage_active_users
-  2019-04-19                   83                     41.1
-  2019-04-20                   82                     40.6
-  2019-04-21                   81                     40.1
-  2019-04-22                   79                     39.1
-  2019-04-23                   78                     38.6
-  2019-04-24                   77                     38.1
-  2019-04-25                   76                     37.6
-  2019-04-26                   75                     37.1
-  2019-04-27                   73                     36.1
-  2019-04-28                   72                     35.6
 ```
 
 ### Key Insights
@@ -350,28 +295,21 @@ CREATE TABLE listens (
 - `idx_listened_at_date` on `listened_at_date`
 - `idx_artist_name` on `artist_name`
 
-## 🔄 Idempotent Design
-
-The ETL pipeline is designed to be idempotent:
-- **Duplicate Detection**: Skips records with existing (user_name, listened_at) combinations
-- **Error Handling**: Continues processing despite invalid JSON or missing fields
-- **Resumable**: Can be run multiple times safely
-
 ## 🛠️ Development
 
 ### Running Individual Components
 
 ```bash
-# Validate dataset only
-python scripts/validate_dataset.py
-
 # Run ETL only
 python scripts/run_script.py
 
 # Run analysis only
-python scripts/analysis.py
+python scripts/data_analysis.py
 
-# Validate database only
+# Validate dataset
+python scripts/validate_dataset.py
+
+# Validate database
 python scripts/validate_db.py
 ```
 
@@ -388,6 +326,38 @@ processed, skipped = load_data_to_database(
 )
 ```
 
+## 📁 Directory Details
+
+### src/ - Source Code Package
+
+Contains the core ETL implementation:
+
+- **`etl.py`** - Main ETL pipeline with functions:
+  - `load_data_to_database()` - Main ETL function with idempotent data loading
+  - `transform_record()` - Transforms raw JSON records to database schema
+  - `parse_timestamp()` - Converts Unix timestamps to date strings
+
+Key features:
+- Batch processing (configurable batch sizes, default: 10,000 records)
+- Comprehensive error handling for JSON parsing and database operations
+- Strategic indexing for optimal query performance
+
+### scripts/ - Execution Scripts
+
+Contains executable Python scripts:
+
+- **`run_script.py`** - Main ETL pipeline execution with timing and progress tracking
+- **`data_analysis.py`** - Executes all Task #2 SQL analysis queries
+- **`validate_dataset.py`** - Quick dataset validation and preview
+- **`validate_db.py`** - Database validation and statistics
+
+### data/ - Dataset Directory
+
+Input data storage location:
+- Place `dataset.txt` (NDJSON format) here for processing
+- Contains ListenBrainz music listening records
+- File should be UTF-8 encoded with one JSON record per line
+
 ## 📝 Dependencies
 
 - **duckdb>=0.9.3**: High-performance analytical database
@@ -396,90 +366,30 @@ processed, skipped = load_data_to_database(
 
 ## ⚠️ Troubleshooting
 
-### Common Issues on macOS
+### Common Issues
 
-1. **Homebrew Not Installed**:
-   ```bash
-   # Install Homebrew if you don't have it
-   /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
-   
-   # Add Homebrew to PATH (for Apple Silicon Macs)
-   echo 'eval "$(/opt/homebrew/bin/brew shellenv)"' >> ~/.zshrc
-   source ~/.zshrc
+1. **Dataset Not Found**:
    ```
+   ❌ Dataset not found: data/dataset.txt
+   ```
+   **Solution:** Place dataset file in `data/` directory
 
-2. **Python Command Not Found**:
-   ```bash
-   # Check if Python is installed
-   python3 --version
-   
-   # Install Python via Homebrew
-   brew install python
-   
-   # Create alias if needed (add to ~/.zshrc)
-   echo 'alias python=python3' >> ~/.zshrc
-   echo 'alias pip=pip3' >> ~/.zshrc
+2. **Missing Database**:
    ```
+   Error: Database not found at output/listenbrainz_data.db
+   ```
+   **Solution:** Run `python scripts/run_script.py` first
 
-3. **Virtual Environment Issues**:
-   ```bash
-   # Check if virtual environment is active
-   echo $VIRTUAL_ENV
-   
-   # Deactivate current environment
-   deactivate
-   
-   # Remove and recreate virtual environment
-   rm -rf .venv
-   python3 -m venv .venv
-   source .venv/bin/activate
-   
-   # Upgrade pip and install dependencies
-   pip install --upgrade pip
-   pip install -r requirements.txt
+3. **Memory Issues**:
    ```
+   MemoryError: Unable to allocate array
+   ```
+   **Solution:** Reduce batch size in `scripts/run_script.py`
 
 4. **Permission Issues**:
    ```bash
-   # Fix file permissions
    chmod +x scripts/*.py
-   
-   # If still having issues, check directory permissions
-   ls -la data/
    chmod 644 data/dataset.txt
-   
-   # Avoid using sudo with pip (use virtual environment instead)
-   ```
-
-5. **Dataset Not Found**:
-   ```bash
-   # Verify file exists and check size
-   ls -la data/dataset.txt
-   wc -l data/dataset.txt
-   
-   # Check file format (should be JSON lines)
-   head -3 data/dataset.txt
-   ```
-
-6. **Memory Issues with Large Datasets**:
-   ```bash
-   # Monitor memory usage
-   top -pid $(pgrep python)
-   
-   # Check available memory
-   vm_stat
-   
-   # If needed, reduce batch size in ETL
-   # Edit scripts/run_script.py: load_data_to_database(batch_size=5000)
-   ```
-
-7. **M1/M2 Mac Specific Issues**:
-   ```bash
-   # For Apple Silicon Macs, ensure you're using ARM64 Python
-   python3 -c "import platform; print(platform.machine())"
-   
-   # Should show 'arm64' for M1/M2 Macs
-   # If showing 'x86_64', reinstall Python via Homebrew
    ```
 
 ### General Troubleshooting
@@ -488,25 +398,10 @@ processed, skipped = load_data_to_database(
 - **Import errors**: Verify all dependencies are installed: `pip list`
 - **Path issues**: Run scripts from the project root directory
 
-## 📊 Performance Notes
-
-- **Batch Processing**: Processes data in 10,000 record batches for memory efficiency
-- **Indexing**: Optimized indexes for common query patterns
-- **Memory Usage**: Approximately 100-200MB RAM for typical datasets
-- **Processing Speed**: ~15,000-20,000 records per second on modern hardware
-
-## 🤝 Contributing
-
-This project follows Python best practices:
-- Clean separation of concerns (ETL vs Analysis)
-- Comprehensive error handling
-- Detailed logging
-- Modular, reusable code
-
-## 📄 License
-
-This project is created for the Scalable Capital Data Engineering technical assignment.
+For detailed installation instructions, see [INSTALLATION.md](INSTALLATION.md).
+For comprehensive dataset information, see [DATASET_CHARACTERISTICS.md](DATASET_CHARACTERISTICS.md).
+For project assumptions and limitations, see [ASSUMPTIONS.md](ASSUMPTIONS.md).
 
 ---
 
-**Need Help?** Check the troubleshooting section above or review the error messages for specific guidance.
+**Need Help?** Check the troubleshooting section above or review the error messages for specific guidance."# music-data-analysis" 
